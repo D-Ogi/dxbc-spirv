@@ -1527,6 +1527,29 @@ Operand::Operand(util::ByteReader& reader, const OperandInfo& info, Instruction&
 }
 
 
+static bool isScalarBuiltInRegister(RegisterType type) {
+  switch (type) {
+    case RegisterType::ePrimitiveId:
+    case RegisterType::eDepth:
+    case RegisterType::eDepthGe:
+    case RegisterType::eDepthLe:
+    case RegisterType::eCoverageOut:
+    case RegisterType::eCoverageIn:
+    case RegisterType::eControlPointId:
+    case RegisterType::eForkInstanceId:
+    case RegisterType::eJoinInstanceId:
+    case RegisterType::eThreadIndexInGroup:
+    case RegisterType::eGsInstanceId:
+    case RegisterType::eStencilRef:
+    case RegisterType::eInnerCoverage:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+
 WriteMask Operand::getWriteMask() const {
   auto count = getComponentCount();
 
@@ -1544,8 +1567,10 @@ WriteMask Operand::getWriteMask() const {
     return WriteMask();
   }
 
-  /* Scalar operand  */
-  if (count == ComponentCount::e1Component)
+  /* Scalar operand. Dedicated scalar built-in registers (such as oStencilRef,
+   * oDepth, and oMask) may be encoded with 0 components in DXBC bytecode. */
+  if (count == ComponentCount::e1Component ||
+      (count == ComponentCount::e0Component && isScalarBuiltInRegister(getRegisterType())))
     return ComponentBit::eX;
 
   if (count != ComponentCount::e0Component)
@@ -1575,7 +1600,8 @@ Swizzle Operand::getSwizzle() const {
   }
 
   /* Scalar operand  */
-  if (count == ComponentCount::e1Component)
+  if (count == ComponentCount::e1Component ||
+      (count == ComponentCount::e0Component && isScalarBuiltInRegister(getRegisterType())))
     return Swizzle();
 
   Logger::err("Unhandled coponent count: ", uint32_t(count));

@@ -141,6 +141,7 @@ bool printIrAssembly(ir::Builder& builder, const Options& options) {
 
   ir::Disassembler::Options disasmOptions;
   disasmOptions.resolveConstants = true;
+  disasmOptions.resolveDescriptorLoads = true;
   disasmOptions.showConstants = false;
   disasmOptions.coloredOutput = !options.noColors;
   disasmOptions.showDivergence = !options.convertOnly;
@@ -309,10 +310,15 @@ bool compileShader(util::ByteReader reader, const Options& options) {
   if (!(options.convertOnly || options.irInput)) {
     ir::CompileOptions compileOptions = { };
 
+    compileOptions.bufferOptions.useTypedForSparseFeedback = true;
+
+    compileOptions.bufferIndexing.allowDynamicIndexing = true;
+
     compileOptions.syncOptions.insertLdsBarriers = options.ldsBarriers;
     compileOptions.syncOptions.insertUavBarriers = options.uavBarriers;
 
     compileOptions.cseOptions.relocateDescriptorLoad = true;
+    compileOptions.cseOptions.resolveOverlappingLoads = true;
 
     compileOptions.descriptorIndexing.optimizeDescriptorIndexing = true;
 

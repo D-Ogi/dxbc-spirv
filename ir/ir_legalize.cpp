@@ -64,7 +64,9 @@ void legalizeIr(ir::Builder& builder, const CompileOptions& options) {
   while (true) {
     bool progress = false;
 
+    progress |= ir::EvalCompileTimePass::runPass(builder, true);
     progress |= ir::ArithmeticPass::runPass(builder, options.arithmeticOptions);
+    progress |= ir::ConditionPass::runPass(builder);
     progress |= ir::CsePass::runPass(builder, options.cseOptions);
     progress |= ir::CleanupControlFlowPass::runPass(builder);
     progress |= ir::SsaConstructionPass::runResolveTrivialPhiPass(builder);
@@ -73,7 +75,9 @@ void legalizeIr(ir::Builder& builder, const CompileOptions& options) {
     if (!progress && !std::exchange(derivativePassRun, true)) {
       ir::SsaConstructionPass::runInsertExitPhiPass(builder);
 
+      progress |= ir::EvalCompileTimePass::runPass(builder, false);
       progress |= ir::DescriptorIndexingPass::runPass(builder, options.descriptorIndexing);
+      progress |= ir::BufferIndexingPass::runPass(builder, options.bufferIndexing);
 
       /* In some rare cases there may be feedback loops between derivative
        * hoisting and CSE. Resolve these right away to avoid having to run
@@ -95,6 +99,7 @@ void legalizeIr(ir::Builder& builder, const CompileOptions& options) {
   }
 
   ir::ArithmeticPass::runLateLoweringPasses(builder, options.arithmeticOptions);
+  ir::RemoveUnusedPass::runPass(builder);
 
   /* Remove unused function parameters and function returns. */
   while (ir::FunctionCleanupPass::runRemoveParameterPass(builder))

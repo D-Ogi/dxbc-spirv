@@ -602,6 +602,7 @@ void SpirvBuilder::emitInstruction(const ir::Op& op) {
     case ir::OpCode::eFPowLegacy:
     case ir::OpCode::eFLog2Legacy:
     case ir::OpCode::eUMSad:
+    case ir::OpCode::eEvalIsSame:
     case ir::OpCode::Count:
       /* Invalid opcodes */
       std::cerr << "Invalid opcode " << op.getOpCode() << std::endl;
@@ -845,8 +846,12 @@ void SpirvBuilder::emitDclScratch(const ir::Op& op) {
   auto typeId = getIdForType(op.getType());
   auto ptrTypeId = getIdForPtrType(typeId, spv::StorageClassPrivate);
 
-  pushOp(m_declarations, spv::OpVariable, ptrTypeId, varId,
-    spv::StorageClassPrivate, getIdForConstantNull(op.getType()));
+  if (m_options.zeroInitializeScratch) {
+    pushOp(m_declarations, spv::OpVariable, ptrTypeId, varId,
+      spv::StorageClassPrivate, getIdForConstantNull(op.getType()));
+  } else {
+    pushOp(m_declarations, spv::OpVariable, ptrTypeId, varId, spv::StorageClassPrivate);
+  }
 
   addEntryPointId(varId);
 }

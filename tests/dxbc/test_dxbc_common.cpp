@@ -1,5 +1,11 @@
+#include "../../dxbc/dxbc_container.h"
+#include "../../dxbc/dxbc_converter.h"
 #include "../../dxbc/dxbc_parser.h"
+#include "../../dxbc/dxbc_signature.h"
 #include "../../dxbc/dxbc_types.h"
+
+#include <cstring>
+#include <vector>
 
 #include "../test_common.h"
 
@@ -325,6 +331,134 @@ void testDxbcOperandToken() {
   ok(operand.getIndexOperand(2u) == 2u);
   ok(operand.getSwizzle() == swizzle);
   ok(operand.getModifiers() == absNonUniformMod);
+}
+
+
+static std::vector<uint8_t> buildMinimalPsDxbc(const std::vector<uint32_t>& shexTokens) {
+  auto writeSig = [] (util::FourCC tag) {
+    Signature sig(tag);
+    util::ByteWriter writer;
+    sig.write(writer);
+    auto bytes = std::move(writer).extract();
+    return std::vector<uint8_t>(bytes.begin(), bytes.end());
+  };
+
+  std::vector<uint8_t> code(8u + shexTokens.size() * sizeof(uint32_t));
+  std::memcpy(&code[0], "SHEX", 4u);
+  uint32_t codeBytes = uint32_t(shexTokens.size() * sizeof(uint32_t));
+  std::memcpy(&code[4], &codeBytes, 4u);
+  std::memcpy(&code[8], shexTokens.data(), codeBytes);
+
+  std::vector<std::vector<uint8_t>> chunks;
+  chunks.push_back(writeSig(util::FourCC("ISGN")));
+  chunks.push_back(writeSig(util::FourCC("OSGN")));
+  chunks.push_back(std::move(code));
+
+  uint32_t chunkCount = uint32_t(chunks.size());
+  uint32_t headerSize = 32u + 4u * chunkCount;
+  uint32_t fileSize = headerSize;
+  for (const auto& c : chunks)
+    fileSize += uint32_t(c.size());
+
+  std::vector<uint8_t> out(fileSize, 0u);
+  std::memcpy(&out[0], "DXBC", 4u);
+  uint32_t one = 1u;
+  std::memcpy(&out[20], &one, 4u);
+  std::memcpy(&out[24], &fileSize, 4u);
+  std::memcpy(&out[28], &chunkCount, 4u);
+
+  uint32_t offset = headerSize;
+  for (uint32_t i = 0u; i < chunkCount; i++) {
+    std::memcpy(&out[32u + 4u * i], &offset, 4u);
+    std::memcpy(&out[offset], chunks[i].data(), chunks[i].size());
+    offset += uint32_t(chunks[i].size());
+  }
+
+  return out;
+}
+
+
+static bool checkZeroComponentBuiltInStore(const std::vector<uint32_t>& shexTokens, ir::BuiltIn expectedBuiltIn, uint32_t expectedValue) {
+  auto dxbc = buildMinimalPsDxbc(shexTokens);
+  Container container(dxbc.data(), dxbc.size());
+  Converter::Options opts = { };
+  Converter converter(container, opts);
+
+  ir::Builder builder;
+  if (!converter.convertShader(builder))
+    return false;
+
+  ir::SsaDef builtInDef = { };
+  bool foundStore = false;
+
+  for (const auto& op : builder) {
+    if (op.getOpCode() == ir::OpCode::eDclOutputBuiltIn &&
+        ir::BuiltIn(op.getOperand(op.getFirstLiteralOperandIndex())) == expectedBuiltIn) {
+      builtInDef = op.getDef();
+    } else if (op.getOpCode() == ir::OpCode::eOutputStore &&
+               builtInDef &&
+               ir::SsaDef(op.getOperand(0u)) == builtInDef) {
+      auto valDef = ir::SsaDef(op.getOperand(2u));
+      const auto* valOp = &builder.getOp(valDef);
+      if (valOp->getOpCode() == ir::OpCode::eConsumeAs)
+        valOp = &builder.getOp(ir::SsaDef(valOp->getOperand(0u)));
+      if (valOp->getOpCode() == ir::OpCode::eConstant &&
+          uint32_t(valOp->getOperand(0u)) == expectedValue)
+        foundStore = true;
+    }
+  }
+
+  return foundStore;
+}
+
+
+void testDxbcScalarBuiltInZeroComponent() {
+  /* Dedicated scalar built-in outputs encoded with 0 components (as emitted by legacy fxc) */
+  const RegisterType scalarOutputs[] = {
+    RegisterType::eDepth,
+    RegisterType::eDepthGe,
+    RegisterType::eDepthLe,
+    RegisterType::eCoverageOut,
+    RegisterType::eStencilRef,
+  };
+
+  for (RegisterType reg : scalarOutputs) {
+    Operand dst({ OperandKind::eDstReg, ir::ScalarType::eU32 }, reg, ComponentCount::e0Component);
+    ok(dst.getWriteMask() == ComponentBit::eX);
+    ok(dst.getSwizzle() == Swizzle());
+  }
+
+  /* Non-value 0-component operands must keep an empty write mask */
+  const RegisterType nonValueRegs[] = {
+    RegisterType::eNull,
+    RegisterType::eLabel,
+    RegisterType::eStream,
+  };
+
+  for (RegisterType reg : nonValueRegs) {
+    Operand dst({ OperandKind::eDstReg, ir::ScalarType::eU32 }, reg, ComponentCount::e0Component);
+    ok(!dst.getWriteMask());
+  }
+
+  /* ps_5_0: dcl_output oStencilRef (0x29001); mov oStencilRef (0x29000), l(0xff); ret */
+  const std::vector<uint32_t> psStencilZeroComp = {
+    0x00000050u, 0x0000000au,
+    0x0100086au,
+    0x02000065u, 0x00029001u,
+    0x04000036u, 0x00029000u, 0x00004001u, 0x000000ffu,
+    0x0100003eu,
+  };
+  ok(checkZeroComponentBuiltInStore(psStencilZeroComp, ir::BuiltIn::eStencilRef, 0xffu));
+
+  /* ps_5_0: dcl_output oDepth (0x0c001); mov oDepth (0x0c000), l(0.5); ret */
+  const std::vector<uint32_t> psDepthZeroComp = {
+    0x00000050u, 0x0000000au,
+    0x0100086au,
+    0x02000065u, 0x0000c001u,
+    0x04000036u, 0x0000c000u, 0x00004001u, 0x3f000000u,
+    0x0100003eu,
+  };
+  ok(checkZeroComponentBuiltInStore(psDepthZeroComp, ir::BuiltIn::eDepth, 0x3f000000u));
 }
 
 }

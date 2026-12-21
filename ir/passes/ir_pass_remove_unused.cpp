@@ -23,6 +23,7 @@ void RemoveUnusedPass::run() {
   for (const auto& op : m_builder) {
     switch (op.getOpCode()) {
       case OpCode::eFunction: {
+        currFnHasSideEffects = false;
         currFn = op.getDef();
       } break;
 
@@ -30,7 +31,14 @@ void RemoveUnusedPass::run() {
         m_functionsWithSideEffects.emplace_back(currFn, currFnHasSideEffects);
 
         currFn = ir::SsaDef();
-        currFnHasSideEffects = false;
+      } break;
+
+      /* We can safely remove LDS/Scratch variables if they are only
+       * written, because those writes have no observable effect. */
+      case OpCode::eDclLds:
+      case OpCode::eDclScratch: {
+        if (canRemoveVariable(op))
+          m_builder.getUses(op.getDef(), ops);
       } break;
 
       /* Skip control flow since we cannot optimize it away, but it
@@ -86,6 +94,18 @@ void RemoveUnusedPass::run() {
         ops.push_back(operand);
     }
   }
+}
+
+
+bool RemoveUnusedPass::canRemoveVariable(const Op& op) const {
+  auto [a, b] = m_builder.getUses(op.getDef());
+
+  for (auto iter = a; iter != b; iter++) {
+    if (!iter->getType().isVoidType())
+      return false;
+  }
+
+  return true;
 }
 
 
@@ -286,7 +306,6 @@ bool RemoveUnusedPass::hasSideEffect(const Op& op) const {
     case OpCode::eDrain:
       return true;
 
-
     /* Declarations that can be removed if unused */
     case OpCode::eUndef:
     case OpCode::eConstant:
@@ -442,6 +461,8 @@ bool RemoveUnusedPass::hasSideEffect(const Op& op) const {
     case OpCode::eUMax:
     case OpCode::eUClamp:
     case OpCode::eUMSad:
+
+    case OpCode::eEvalIsSame:
       return false;
   }
 

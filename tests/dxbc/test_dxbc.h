@@ -12,6 +12,7 @@ void testDxbcResourceDimToken();
 void testDxbcResourceTypeToken();
 void testDxbcOpCodeToken();
 void testDxbcOperandToken();
+void testDxbcScalarBuiltInZeroComponent();
 void testDxbcSignatureParseIsgn();
 void testDxbcSignatureParseOsgn();
 void testDxbcSignatureParsePcsg();
@@ -35,6 +36,7 @@ void runTests() {
   RUN_TEST(testDxbcResourceTypeToken);
   RUN_TEST(testDxbcOpCodeToken);
   RUN_TEST(testDxbcOperandToken);
+  RUN_TEST(testDxbcScalarBuiltInZeroComponent);
   RUN_TEST(testDxbcSignatureParseIsgn);
   RUN_TEST(testDxbcSignatureParseOsgn);
   RUN_TEST(testDxbcSignatureParsePcsg);

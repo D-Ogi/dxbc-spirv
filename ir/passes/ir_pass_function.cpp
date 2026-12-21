@@ -2,6 +2,7 @@
 
 #include "ir_pass_function.h"
 #include "ir_pass_propagate_types.h"
+#include "ir_pass_remove_unused.h"
 
 namespace dxbc_spv::ir {
 
@@ -20,6 +21,7 @@ void FunctionCleanupPass::resolveSharedTemps() {
   gatherSharedTempUses();
   propagateSharedTempUses();
   determineFunctionCallDepth();
+  orderFunctionsByCallDepth();
 
   /* Order functions by call depth in decending order. This is necessary
    * since processing function calls will insert new temp load/store ops,
@@ -139,6 +141,9 @@ bool FunctionCleanupPass::removeUnusedParameters() {
     progress = true;
   }
 
+  if (progress)
+    ir::RemoveUnusedPass::runPass(m_builder);
+
   return progress;
 }
 
@@ -164,6 +169,8 @@ void FunctionCleanupPass::gatherSharedTempUses() {
       } break;
 
       case OpCode::eFunctionEnd: {
+        m_functionEnds.insert({ function, iter->getDef() });
+
         function = SsaDef();
         isEntryPoint = false;
       } break;
@@ -171,12 +178,6 @@ void FunctionCleanupPass::gatherSharedTempUses() {
       case OpCode::eTmpLoad:
       case OpCode::eTmpStore: {
         const auto& temp = m_builder.getOpForOperand(*iter, 0u);
-        auto e = m_sharedTemps.find(temp.getDef());
-
-        if (e == m_sharedTemps.end())
-          m_sharedTemps.insert({ temp.getDef(), function });
-        else if (e->second && e->second != function)
-          e->second = SsaDef();
 
         if (!isEntryPoint)
           insertUnique(m_functionTemps, function, temp.getDef());
@@ -195,8 +196,6 @@ void FunctionCleanupPass::gatherSharedTempUses() {
 
 
 void FunctionCleanupPass::propagateSharedTempUses() {
-  removeLocalTempsFromLookupTables();
-
   while (propagateSharedTempUsesRound())
     continue;
 }
@@ -214,25 +213,6 @@ bool FunctionCleanupPass::propagateSharedTempUsesRound() {
   }
 
   return progress;
-}
-
-
-void FunctionCleanupPass::removeLocalTempsFromLookupTables() {
-  /* Remove temporaries that are only used in one function */
-  for (auto iter = m_sharedTemps.begin(); iter != m_sharedTemps.end(); ) {
-    if (iter->second)
-      iter = m_sharedTemps.erase(iter);
-    else
-      ++iter;
-  }
-
-  /* Remove function to shared temp entries for non-shared temporaries */
-  for (auto iter = m_functionTemps.begin(); iter != m_functionTemps.end(); ) {
-    if (m_sharedTemps.find(iter->second) == m_sharedTemps.end())
-      iter = m_functionTemps.erase(iter);
-    else
-      ++iter;
-  }
 }
 
 
@@ -480,6 +460,29 @@ void FunctionCleanupPass::determineFunctionCallDepth() {
       }
     }
   } while (progress);
+
+  for (const auto& e : m_callDepth)
+    m_functionsByDepth.push_back(e);
+
+  std::sort(m_functionsByDepth.begin(), m_functionsByDepth.end(),
+    [] (const std::pair<SsaDef, uint32_t>& a, const std::pair<SsaDef, uint32_t>& b) {
+      return a.second < b.second || (a.second == b.second && a.first > b.first);
+    });
+}
+
+
+void FunctionCleanupPass::orderFunctionsByCallDepth() {
+  for (const auto& e : m_functionsByDepth) {
+    auto code = m_builder.getCode().first->getDef();
+
+    auto a = e.first;
+    auto b = m_functionEnds.at(a);
+
+    if (code == a)
+      continue;
+
+    m_builder.reorderBefore(code, a, b);
+  }
 }
 
 

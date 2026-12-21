@@ -65,19 +65,20 @@ private:
 
   Builder& m_builder;
 
-  std::map<SsaDef, SsaDef> m_sharedTemps;
   std::map<SsaDef, uint32_t> m_callDepth;
 
   std::multimap<SsaDef, SsaDef> m_functionTemps;
   std::multimap<SsaDef, SsaDef> m_functionCalls;
+
+  std::unordered_map<SsaDef, SsaDef> m_functionEnds;
+
+  small_vector<std::pair<SsaDef, uint32_t>, 64u> m_functionsByDepth;
 
   void gatherSharedTempUses();
 
   void propagateSharedTempUses();
 
   bool propagateSharedTempUsesRound();
-
-  void removeLocalTempsFromLookupTables();
 
   void resolveSharedTempsForFunction(SsaDef fn);
 
@@ -92,6 +93,8 @@ private:
   void adjustFunctionForSharedTemps(SsaDef function, TmpParamInfo* a, TmpParamInfo* b);
 
   void determineFunctionCallDepth();
+
+  void orderFunctionsByCallDepth();
 
   void removeReturnValue(SsaDef function);
 

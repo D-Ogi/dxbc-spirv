@@ -1229,6 +1229,8 @@ enum class OpCode : uint16_t {
 
   eDrain                        = 992u,
 
+  eEvalIsSame                   = 993u,
+
   Count
 };
 
@@ -1471,6 +1473,12 @@ public:
   /** Queries result type. */
   const Type& getType() const {
     return m_resultType;
+  }
+
+  /** Changes opcode. Should be an opcode of the same format. */
+  Op& setOpCode(OpCode opCode) {
+    m_opCode = opCode;
+    return *this;
   }
 
   /** Changes result type */
@@ -2869,6 +2877,11 @@ public:
       .addOperands(arg, args...);
   }
 
+  template<typename... Tx>
+  static Op EvalIsSame(Type type, Tx... args) {
+    return Op(OpCode::eEvalIsSame, type)
+      .addOperands(args...);
+  }
 
 private:
 

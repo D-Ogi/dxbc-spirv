@@ -339,17 +339,66 @@ public:
   }
 
 
+  /** Largest instruction length that the 7-bit length field of the
+   *  opcode token can hold (MAX_D3D10_SB_TOKENIZED_INSTRUCTION_LENGTH). */
+  constexpr static uint32_t MaxShortLength = 127u;
+
+  /** Checks whether the extended dword of this opcode is the actual
+   *  instruction length rather than a typed extended opcode token.
+   *
+   *  d3d12TokenizedProgramFormat.hpp documents this for the interface
+   *  declarations and the interface call: "[31] 0 normally. 1 if extended
+   *  operand definition, meaning next DWORD contains extended operand
+   *  description. If it is extended, then it contains the actual instruction
+   *  length in DWORDs, since it may not fit into 7 bits if enough types are
+   *  used." The length counts the opcode token and the extended dword. The
+   *  thread group declaration carries the same text, but its length is always
+   *  4 dwords, so it can never use the extended form. */
+  static bool opCodeUsesExtendedLength(OpCode opCode) {
+    switch (opCode) {
+      case OpCode::eDclFunctionBody:
+      case OpCode::eDclFunctionTable:
+      case OpCode::eDclInterface:
+      case OpCode::eInterfaceCall:
+      case OpCode::eDclThreadGroup:
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  bool usesExtendedLength() const {
+    return opCodeUsesExtendedLength(getOpCode());
+  }
+
+
   /** Number of dword tokens, including the opcode tokens.
-   *  Handles both regular and custom data instructions. */
+   *  Handles regular, custom data and extended-length instructions. */
   uint32_t getLength() const {
-    return isCustomData() ? m_length : util::bextract(m_token, 24u, 7u);
+    return m_length ? m_length : util::bextract(m_token, 24u, 7u);
   }
 
   OpToken& setLength(uint32_t n) {
-    if (isCustomData())
+    if (isCustomData()) {
       m_length = n;
-    else
+    } else if (usesExtendedLength() && n > MaxShortLength) {
+      /* Keep the truncated 7-bit field that the encoder macro produces and
+       * mark the token as extended, so that write() emits the length dword. */
+      m_length = n;
       m_token = util::binsert(m_token, n, 24u, 7u);
+      m_token |= ExtendedTokenBit;
+    } else {
+      /* Only an extended-length opcode owns bit 31 of its own token here;
+       * for every other opcode write() recomputes the bit from the typed
+       * extended tokens that are set. */
+      if (usesExtendedLength()) {
+        m_length = 0u;
+        m_token &= ~ExtendedTokenBit;
+      }
+
+      m_token = util::binsert(m_token, n, 24u, 7u);
+    }
 
     return *this;
   }
@@ -938,7 +987,10 @@ private:
   OperandModifiers          m_modifiers = { };
 
   std::array<uint32_t, 4u>  m_imm = { };
-  std::array<uint8_t, 4u>   m_idx = { };
+  /* Absolute operand indices of the nested index operands. An instruction can
+   * hold more than 256 operands (an interface declaration with a large type
+   * table), so these are as wide as the look-up tables in Instruction. */
+  std::array<uint16_t, 4u>  m_idx = { };
 
   OperandInfo               m_info = { };
 
@@ -1063,10 +1115,13 @@ private:
 
   OpToken m_token = { };
 
-  util::small_vector<uint8_t, 4u> m_dstOperands = { };
-  util::small_vector<uint8_t, 8u> m_srcOperands = { };
-  util::small_vector<uint8_t, 4u> m_immOperands = { };
-  util::small_vector<uint8_t, 4u> m_extraOperands = { };
+  /* Absolute indices into m_operands. An interface declaration with a large
+   * type table leaves more than 256 trailing dwords, each of which becomes an
+   * extra operand, so an 8-bit index would wrap. */
+  util::small_vector<uint16_t, 4u> m_dstOperands = { };
+  util::small_vector<uint16_t, 8u> m_srcOperands = { };
+  util::small_vector<uint16_t, 4u> m_immOperands = { };
+  util::small_vector<uint16_t, 4u> m_extraOperands = { };
 
   util::small_vector<Operand, 16u> m_operands = { };
 

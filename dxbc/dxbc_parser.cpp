@@ -1322,6 +1322,21 @@ OpToken::OpToken(util::ByteReader& reader) {
       resetOnError();
       return;
     }
+  } else if (usesExtendedLength() && (m_token & ExtendedTokenBit)) {
+    /* For these opcodes the extended dword is the actual instruction length,
+     * not a typed extended opcode token, and no further token follows it.
+     * The 7-bit field of the opcode token holds the truncated length. */
+    if (!reader.read(m_length)) {
+      Logger::err("Failed to read extended instruction length token.");
+      resetOnError();
+      return;
+    }
+
+    if (m_length <= MaxShortLength) {
+      Logger::err("Invalid extended instruction length: ", m_length);
+      resetOnError();
+      return;
+    }
   } else {
     /* Read extended dwords */
     uint32_t dword = m_token;
@@ -1360,6 +1375,15 @@ OpToken::OpToken(util::ByteReader& reader) {
 
 
 bool OpToken::write(util::ByteWriter& writer) const {
+  if (!isCustomData() && usesExtendedLength() && m_length) {
+    /* The extended dword of these opcodes is the instruction length itself,
+     * and no typed extended token can follow it. Emit the pair as it is. */
+    if (!writer.write(uint32_t(m_token | ExtendedTokenBit)))
+      return false;
+
+    return writer.write(m_length);
+  }
+
   util::small_vector<uint32_t, 4u> tokens = { };
   tokens.push_back(m_token);
 
@@ -1646,7 +1670,7 @@ Operand& Operand::setIndex(uint32_t dim, uint32_t absolute, uint32_t relative) {
   m_token = util::binsert(m_token, uint32_t(type), 22u + 3u * dim, 3u);
 
   m_imm[dim] = absolute;
-  m_idx[dim] = uint8_t(relative);
+  m_idx[dim] = uint16_t(relative);
   return *this;
 }
 
@@ -1792,7 +1816,7 @@ Instruction::Instruction(util::ByteReader& reader, const ShaderInfo& info) {
 
 
 uint32_t Instruction::addOperand(const Operand& operand) {
-  uint8_t index = uint8_t(m_operands.size());
+  uint16_t index = uint16_t(m_operands.size());
   m_operands.push_back(operand);
 
   switch (operand.getInfo().kind) {

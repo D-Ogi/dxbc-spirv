@@ -782,10 +782,14 @@ bool IoMap::declareIoSysval(
         ir::InterpolationModes  interpolation) {
   dxbc_spv_assert(signature);
 
-  /* Try to find signature element for the given register */
+  /* Try to find signature element for the given register. Each output stream
+   * of a geometry shader can give the same register to another semantic. */
+  auto stream = isInputRegister(regType) ? 0u : uint32_t(std::max(0, getCurrentGsStream()));
+
   auto iter = signature->filter([=] (const SignatureEntry& e) {
     return (e.getRegisterIndex() == int32_t(regIndex)) &&
-           (e.getComponentMask() & componentMask);
+           (e.getComponentMask() & componentMask) &&
+           (e.getStreamIndex() == stream);
   });
 
   auto signatureEntry = iter != signature->end() ? &(*iter) : nullptr;

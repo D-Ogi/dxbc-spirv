@@ -1,3 +1,5 @@
+// Changes for Nagi (amdgpu-wddm): Copyright (c) 2026 D-Ogi. PolyForm Noncommercial License 1.0.0, see NOTICE.
+
 #include "../../dxbc/dxbc_container.h"
 #include "../../dxbc/dxbc_converter.h"
 #include "../../dxbc/dxbc_parser.h"

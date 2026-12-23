@@ -1,0 +1,19 @@
+dxbc-spirv, a library of the Direct3D 11 engine of Nagi (amdgpu-wddm)
+
+The files and changes that name Nagi (amdgpu-wddm) or D-Ogi as the author are under the PolyForm Noncommercial License
+1.0.0. All other parts of this repository keep their own licenses and notices. The line below applies to our parts only.
+
+Required Notice: This product contains Nagi (amdgpu-wddm) by D-Ogi, https://github.com/D-Ogi/amdgpu-wddm. Copyright (c) 2026 D-Ogi. PolyForm Noncommercial License 1.0.0, https://polyformproject.org/licenses/noncommercial/1.0.0
+Required Notice: Unofficial community project, not affiliated with or endorsed by AMD, ASRock or Microsoft. Genuine releases are published only by D-Ogi, as source code with signed checksums (see SECURITY.md). Tester pre-releases are binary zips published by D-Ogi on the GitHub releases page of D-Ogi/amdgpu-wddm, with their SHA256 in the release notes and in manifest.json. A binary obtained anywhere else does not come from this project.
+
+dxbc-spirv keeps the MIT license of its authors. LICENSE holds that text, and each file names its own terms.
+
+Our version of this library goes into the Direct3D 11 engine amdgpu_wddm_dxvk.dll. The Direct3D 12 engine builds from
+the upstream version of it, which the NOTICE of dxil-spirv names. A file that D-Ogi added carries the copyright line
+of D-Ogi and one SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0, and LICENSE.PolyForm-Noncommercial-1.0.0 holds
+that text. A file of dxbc-spirv with changes of D-Ogi keeps the notice and the license of its author, with one line
+under them that names the changes.
+
+Revision 9e65e4e87e4b0fab2fdd5a32fca394ff735a75b2 and every earlier revision keep the MIT terms for the changes of
+D-Ogi. That covers every release up to and including tester.39v10. The new terms apply from the revision that adds
+this file.

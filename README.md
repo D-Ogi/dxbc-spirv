@@ -1,3 +1,11 @@
+<!-- Changes for Nagi (amdgpu-wddm): Copyright (c) 2026 D-Ogi. PolyForm Noncommercial License 1.0.0, see NOTICE. -->
+
+> **amdgpu-wddm fork.** This branch, `amdgpu-wddm/main`, is the dxbc-spirv source of the Direct3D 12 engine `amdgpu_wddm_vkd3d.dll` of Nagi (amdgpu-wddm), plus this note. The driver project is https://github.com/D-Ogi/amdgpu-wddm. The upstream project is https://github.com/doitsujin/dxbc-spirv; its README follows unchanged.
+>
+> **License.** dxbc-spirv keeps the MIT license of its authors ([LICENSE](LICENSE)), and every file that this fork does not change keeps it. The files that D-Ogi added or changed are under the PolyForm Noncommercial License 1.0.0 ([LICENSE.PolyForm-Noncommercial-1.0.0](LICENSE.PolyForm-Noncommercial-1.0.0)), the license of the driver project. Private persons, universities, public institutions and charities use them at no cost; a company needs a separate agreement with D-Ogi. [NOTICE](NOTICE) holds the complete statement. Revision `9e65e4e87e4b0fab2fdd5a32fca394ff735a75b2` and every earlier revision keep the MIT terms for the changes of D-Ogi, which covers every driver release up to and including `tester.39v10`.
+
+---
+
 # dxbc-spirv
 
 An SSA-based compiler for Direct3D Shader Models 5.1 and older.

@@ -12,10 +12,3 @@ version = 1
 SPDX-PackageName = "dxbc-spirv, the fork for Nagi (amdgpu-wddm)"
 SPDX-PackageSupplier = "D-Ogi <6542335+D-Ogi@users.noreply.github.com>"
 SPDX-PackageDownloadLocation = "https://github.com/D-Ogi/dxbc-spirv"
-
-# The pull request template, which holds the box about the contribution terms of D-Ogi.
-[[annotations]]
-path = [".github/pull_request_template.md"]
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 D-Ogi"
-SPDX-License-Identifier = "PolyForm-Noncommercial-1.0.0"
